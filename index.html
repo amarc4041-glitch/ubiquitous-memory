@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chicken Road Crash Game - Hyper Level</title>
+<style>
+body {
+    margin: 0;
+    padding: 0;
+    font-family: 'Segoe UI', sans-serif;
+    background: linear-gradient(to bottom, #0f2027, #203a43, #2c5364);
+    color: #fff;
+    text-align: center;
+    overflow-x: hidden;
+}
+h1,h2 {
+    margin: 5px;
+}
+#walletContainer {
+    margin: 10px;
+    font-size: 22px;
+    color: #ffeb3b;
+    font-weight: bold;
+}
+#betContainer {
+    margin: 10px;
+    font-size: 18px;
+}
+#betInput {
+    width: 150px;
+    padding: 5px;
+    font-size: 18px;
+    border-radius: 5px;
+    border: none;
+    text-align: center;
+}
+#road {
+    position: relative;
+    width: 400px;
+    height: 500px;
+    margin: 20px auto;
+    background: linear-gradient(to top, #4caf50, #81c784);
+    border: 3px solid #fff;
+    border-radius: 15px;
+    overflow: hidden;
+}
+#chicken {
+    position: absolute;
+    width: 50px;
+    height: 50px;
+    bottom: 0;
+    left: 175px;
+    background: radial-gradient(circle at 30% 30%, #ffeb3b, #ff9800);
+    border-radius: 50%;
+    box-shadow: 0 0 10px #fff;
+    transition: bottom 0.05s linear, left 0.05s linear;
+}
+#blast {
+    display: none;
+    position: absolute;
+    width: 60px;
+    height: 60px;
+    background: radial-gradient(circle, #ff5722, #ff0000);
+    border-radius: 50%;
+    animation: blastAnim 0.5s forwards;
+    box-shadow: 0 0 20px #ff0000;
+}
+@keyframes blastAnim {
+    0% {transform: scale(0);}
+    50% {transform: scale(1.5);}
+    100% {transform: scale(2); opacity: 0;}
+}
+#multiplier,#profit {
+    font-size: 24px;
+    margin: 5px;
+    font-weight: bold;
+}
+button {
+    margin-top: 10px;
+    padding: 12px 25px;
+    font-size: 20px;
+    cursor: pointer;
+    border: none;
+    border-radius: 10px;
+    background: #28a745;
+    color: #fff;
+    transition: 0.2s;
+}
+button:hover {background: #218838;}
+#startBtn {background: #03a9f4;}
+#startBtn:hover {background: #0288d1;}
+#depositBtn {background:#f44336;}
+#depositBtn:hover {background:#d32f2f;}
+#depositContainer {margin-top:20px;}
+#qrContainer {display:none; margin-top:10px;}
+#utrContainer {display:none; margin-top:10px;}
+#utrInput {width:200px; padding:5px; font-size:16px;}
+#applyBtn {background:#ff9800; margin-left:10px;}
+#applyBtn:hover {background:#fb8c00;}
+</style>
+</head>
+<body>
+
+<h1>🐔 Chicken Road Crash Game - Hyper Level</h1>
+<div id="walletContainer">Wallet: ₹<span id="wallet">100000</span></div>
+
+<div id="betContainer">
+    Bet Amount: ₹<input type="number" id="betInput" min="1" max="1000000" value="1000">
+    <button id="startBtn">Place Bet & Start</button>
+</div>
+
+<div id="road">
+    <div id="chicken"></div>
+    <div id="blast"></div>
+</div>
+
+<h2>Multiplier: <span id="multiplier">1.0x</span></h2>
+<h2>Profit: ₹<span id="profit">0</span></h2>
+<button id="cashout">Cash Out</button>
+
+<div id="depositContainer">
+    <button id="depositBtn">Deposit</button>
+    <div id="qrContainer">
+        <img src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=example" alt="QR Code">
+    </div>
+    <div id="utrContainer">
+        <input type="text" id="utrInput" placeholder="Enter UTR / Transaction ID">
+        <button id="applyBtn">Apply</button>
+    </div>
+</div>
+
+<audio id="cashoutSound">
+  <source src="https://freesound.org/data/previews/341/341695_5121236-lq.mp3" type="audio/mpeg">
+</audio>
+<audio id="blastSound">
+  <source src="https://freesound.org/data/previews/84/84485_1022651-lq.mp3" type="audio/mpeg">
+</audio>
+
+<script>
+let chicken = document.getElementById("chicken");
+let blast = document.getElementById("blast");
+let multiplierDisplay = document.getElementById("multiplier");
+let profitDisplay = document.getElementById("profit");
+let cashoutBtn = document.getElementById("cashout");
+let startBtn = document.getElementById("startBtn");
+let betInput = document.getElementById("betInput");
+let walletDisplay = document.getElementById("wallet");
+let depositBtn = document.getElementById("depositBtn");
+let qrContainer = document.getElementById("qrContainer");
+let utrContainer = document.getElementById("utrContainer");
+let applyBtn = document.getElementById("applyBtn");
+let utrInput = document.getElementById("utrInput");
+
+let cashoutSound = document.getElementById("cashoutSound");
+let blastSound = document.getElementById("blastSound");
+
+let wallet = 100000;
+let bet = 0;
+let multiplier = 1.0;
+let speed = 2; 
+let gameOver = false;
+let interval;
+
+function startGame() {
+    multiplier = 1.0;
+    multiplierDisplay.innerText = multiplier.toFixed(2)+"x";
+    profitDisplay.innerText = "0";
+    chicken.style.bottom = "0px";
+    chicken.style.left = "175px";
+    chicken.style.display = "block";
+    blast.style.display = "none";
+    gameOver = false;
+
+    interval = setInterval(() => {
+        if(gameOver) return;
+        // Chicken move
+        let currentBottom = parseInt(window.getComputedStyle(chicken).bottom);
+        let currentLeft = parseInt(window.getComputedStyle(chicken).left);
+        let moveLeft = (Math.random()*4 - 2); // small left/right sway
+        chicken.style.left = Math.min(Math.max(currentLeft + moveLeft,0),350) + "px";
+        chicken.style.bottom = (currentBottom + speed) + "px";
+
+        // Multiplier
+        multiplier += 0.05;
+        multiplierDisplay.innerText = multiplier.toFixed(2) + "x";
+
+        // Random blast chance
+        if(Math.random() < 0.015){
+            chickenBlast();
+        }
+    },50);
+}
+
+function chickenBlast(){
+    gameOver = true;
+    blast.style.display = "block";
+    blast.style.bottom = chicken.style.bottom;
+    blast.style.left = chicken.style.left;
+    blastSound.play();
+    chicken.style.display = "none";
+
+    setTimeout(()=>{
+        blast.style.display="none";
+        let loss = bet;
+        wallet -= loss;
+        walletDisplay.innerText = wallet;
+        alert("💥 Chicken blasted! You lost ₹"+loss);
+    },500);
+}
+
+cashoutBtn.addEventListener("click",()=>{
+    if(!gameOver){
+        gameOver = true;
+        let profit = Math.floor(bet*multiplier);
+        wallet += profit;
+        walletDisplay.innerText = wallet;
+        profitDisplay.innerText = profit;
+        cashoutSound.play();
+        alert("💰 Cashout successful! Profit: ₹"+profit);
+    }
+});
+
+startBtn.addEventListener("click",()=>{
+    bet = parseInt(betInput.value);
+    if(bet<1 || bet>1000000){alert("Bet must be between ₹1 and ₹1,000,000"); return;}
+    if(bet>wallet){alert("Insufficient wallet balance!"); return;}
+    wallet -= bet;
+    walletDisplay.innerText = wallet;
+    startGame();
+});
+
+// Deposit & UTR
+depositBtn.addEventListener("click",()=>{
+    qrContainer.style.display = "block";
+    utrContainer.style.display = "block";
+});
+
+applyBtn.addEventListener("click",()=>{
+    let utr = utrInput.value.trim();
+    if(utr==""){alert("Please enter UTR / Transaction ID"); return;}
+    alert("Deposit request successfully! Please wait 2-4 hours");
+    qrContainer.style.display="none";
+    utrContainer.style.display="none";
+    utrInput.value="";
+});
+</script>
+
+</body>
+  </html>
